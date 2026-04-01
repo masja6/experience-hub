@@ -1,0 +1,109 @@
+[
+  {
+    "id": "101",
+    "name": "Diwali Festive Layout",
+    "type": "photo",
+    "category": "Backgrounds",
+    "tags": [
+      "festive",
+      "diwali",
+      "sale",
+      "india"
+    ],
+    "url": "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=800",
+    "versions": [
+      {
+        "version": 1,
+        "url": "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=800&auto=format",
+        "date": "2026-03-25T08:57:54.970Z"
+      },
+      {
+        "version": 2,
+        "url": "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=800",
+        "date": "2026-03-26T08:57:54.970Z"
+      }
+    ],
+    "usageMetrics": {
+      "journeys": 12,
+      "templates": 4
+    },
+    "uploadedAt": "2026-03-24T05:11:14.970Z",
+    "author": "Alice (Design)"
+  },
+  {
+    "id": "102",
+    "name": "MakeMyTrip Official Logo",
+    "type": "logo",
+    "category": "Brand",
+    "tags": [
+      "logo",
+      "brand",
+      "primary"
+    ],
+    "url": "https://promos.makemytrip.com/Growth/Images/B2C/2x/mmt_dt_top_icon.png",
+    "versions": [
+      {
+        "version": 1,
+        "url": "https://promos.makemytrip.com/Growth/Images/B2C/2x/mmt_dt_top_icon.png",
+        "date": "2026-03-26T08:57:54.970Z"
+      }
+    ],
+    "usageMetrics": {
+      "journeys": 154,
+      "templates": 49
+    },
+    "uploadedAt": "2026-03-19T14:04:34.970Z",
+    "author": "Brand Team"
+  },
+  {
+    "id": "103",
+    "name": "Premium Resort Video Loop",
+    "type": "video",
+    "category": "Hotels",
+    "tags": [
+      "resort",
+      "luxury",
+      "video",
+      "loop"
+    ],
+    "url": "https://www.w3schools.com/html/mov_bbb.mp4",
+    "versions": [
+      {
+        "version": 1,
+        "url": "https://www.w3schools.com/html/mov_bbb.mp4",
+        "date": "2026-03-26T08:57:54.970Z"
+      }
+    ],
+    "usageMetrics": {
+      "journeys": 3,
+      "templates": 0
+    },
+    "uploadedAt": "2026-03-25T08:57:54.970Z",
+    "author": "Bob (Video Prod)"
+  },
+  {
+    "id": "104",
+    "name": "Flight Offer Banner Template",
+    "type": "template",
+    "category": "Flights",
+    "tags": [
+      "banner",
+      "flights",
+      "offer"
+    ],
+    "url": "",
+    "templateRefId": "1",
+    "versions": [
+      {
+        "version": 1,
+        "date": "2026-03-26T08:57:54.970Z"
+      }
+    ],
+    "usageMetrics": {
+      "journeys": 25,
+      "templates": 0
+    },
+    "uploadedAt": "2026-03-26T08:57:54.970Z",
+    "author": "System"
+  }
+]
