@@ -1,325 +1,251 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  X, Sparkles, AlertTriangle, ShieldCheck, 
+  ChevronRight, Search, Zap, Layers,
+  Database, Image as ImageIcon, Wand2,
+  CheckCircle2, ArrowRight, ArrowLeft
+} from 'lucide-react';
+import useCreativeBuilderData from '@/hooks/useCreativeBuilderData';
+import LivePreviewPane from './builder/LivePreviewPane';
 
 export default function CreativeBuilderDrawer({ isOpen, onClose, onSave, initialData }) {
-  const [templates, setTemplates] = useState([]);
-  const [recommendedDocs, setRecommendedDocs] = useState([]);
-  const [selectedTemplate, setSelectedTemplate] = useState(null);
-  
-  const [mapping, setMapping] = useState({});
-  const [previewUrl, setPreviewUrl] = useState('');
-  const [loadingPreview, setLoadingPreview] = useState(false);
-  const [validationWarnings, setValidationWarnings] = useState([]);
-  
-  const [bgType, setBgType] = useState('template'); 
-  const [damBackgrounds, setDamBackgrounds] = useState([]);
-  const [selectedDamBg, setSelectedDamBg] = useState('');
-  
-  const [aiPrompt, setAiPrompt] = useState('');
-  const [aiGenerating, setAiGenerating] = useState(false);
-  const [aiBgUrl, setAiBgUrl] = useState('');
+  const data = useCreativeBuilderData(isOpen, initialData);
+  const [step, setStep] = useState(1); // 1: Select/Verify, 2: Map, 3: Review/DCO
 
-  const requiresApproval = bgType === 'ai' && aiBgUrl;
-
-  useEffect(() => {
-    if (isOpen) {
-      if (templates.length === 0) {
-        fetch('/api/templates')
-          .then(res => res.json())
-          .then(data => {
-            setTemplates(data || []);
-            if (initialData?.templateId) {
-              const t = data.find(x => x.id === initialData.templateId);
-              setSelectedTemplate(t);
-              setMapping(initialData.mapping || {});
-              setPreviewUrl(initialData.previewUrl || '');
-            }
-          });
-      }
-
-      const journeyContext = { lob: 'flights', channel: 'whatsapp' };
-      fetch('/api/templates/recommendations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ context: journeyContext })
-      })
-      .then(r => r.json())
-      .then(data => setRecommendedDocs(data.recommendations || []))
-      .catch(console.error);
-
-      fetch('/api/assets?type=photo')
-        .then(r => r.json())
-        .then(data => {
-          setDamBackgrounds(data || []);
-          if (data && data.length > 0 && !selectedDamBg) setSelectedDamBg(data[0].url);
-        });
-    }
-  }, [isOpen]);
-
-  const handleTemplateChange = (e) => {
-    const t = templates.find(x => x.id === e.target.value);
-    setSelectedTemplate(t);
-    const initialMap = {};
-    if (t?.variables) {
-       t.variables.forEach(v => {
-         initialMap[v] = '';
-         if (v === 'name') initialMap[v] = '$.personalDetails.firstName';
-         if (v === 'discount') initialMap[v] = '2000';
-       });
-    }
-    setMapping(initialMap);
-    setPreviewUrl('');
-    setBgType('template');
-    setValidationWarnings([]);
-  };
-
-  const handleAiGenerate = async () => {
-    if (!aiPrompt) return;
-    setAiGenerating(true);
-    setValidationWarnings([]);
-    try {
-      const res = await fetch('/api/ai/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: aiPrompt })
-      });
-      const data = await res.json();
-      setAiBgUrl(data.url);
-    } catch(e) { console.error(e); }
-    setAiGenerating(false);
-  };
-
-  const renderPreview = async () => {
-    if (!selectedTemplate) return;
-    setLoadingPreview(true);
-    try {
-      const mockVariables = {};
-      Object.keys(mapping).forEach(k => {
-         mockVariables[k] = mapping[k].startsWith('$.') ? '[User Data]' : mapping[k];
-      });
-
-      if (bgType === 'dam' && selectedDamBg) mockVariables.backgroundUrl = selectedDamBg;
-      if (bgType === 'ai' && aiBgUrl) mockVariables.backgroundUrl = aiBgUrl;
-
-      const [resRender, resValidate] = await Promise.all([
-        fetch('/api/render', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ template_id: selectedTemplate.id, variables: mockVariables })
-        }),
-        fetch('/api/ai/validate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-             prompt: bgType === 'ai' ? aiPrompt : null,
-             template: { id: selectedTemplate.id },
-             mapping: mapping 
-          })
-        })
-      ]);
-
-      const renderData = await resRender.json();
-      setPreviewUrl(renderData.image_url);
-
-      const validateData = await resValidate.json();
-      setValidationWarnings(validateData.warnings || []);
-    } catch (e) {
-      console.error(e);
-    }
-    setLoadingPreview(false);
-  };
-
-  const applyAiSuggestion = (suggestion) => {
-    const cleanSuggestion = suggestion.replace("Append '", "").replace("'", "");
-    setAiPrompt(prev => prev.trim() + ' ' + cleanSuggestion);
-  };
-
-  if (!isOpen) return null;
+  const nextStep = () => setStep(s => Math.min(s + 1, 3));
+  const prevStep = () => setStep(s => Math.max(s - 1, 1));
 
   return (
-    <>
-      <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 100 }} onClick={onClose} />
-      
-      <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: '1000px', background: 'var(--bg-color)', zIndex: 101, display: 'flex', flexDirection: 'column', boxShadow: '-10px 0 40px rgba(0,0,0,0.1)', animation: 'slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}>
-        <style>{`@keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }`}</style>
-        
-        <div style={{ padding: '1.5rem 2.5rem', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff' }}>
-          <div>
-             <h2 style={{ fontSize: '1.3rem', margin: '0 0 0.5rem 0', color: 'var(--primary-color)' }}>Dynamic Attribute Configuration</h2>
-             <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Configure variables or auto-recommend a dynamic creative.</p>
-          </div>
-          <button style={{ background: 'transparent', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.5rem', width: '40px', height: '40px', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>×</button>
-        </div>
-
-        {requiresApproval && (
-          <div style={{ background: '#fbe9e7', color: '#d32f2f', padding: '0.75rem 2.5rem', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid #ffccbc' }}>
-            <span>⚠️</span> <span>Action Required: This creative contains an LLM-generated background. It will be routed to the Creative Team for approval.</span>
-          </div>
-        )}
-
-        {validationWarnings.length > 0 && (
-          <div style={{ background: '#fff8e1', borderBottom: '1px solid #ffe0b2', padding: '1rem 2.5rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-            {validationWarnings.map((w, i) => (
-              <div key={i} style={{ display: 'flex', gap: '0.8rem', alignItems: 'flex-start' }}>
-                <span style={{ fontSize: '1.2rem' }}>{w.type === 'contrast' ? '🌗' : '📏'}</span>
-                <div>
-                   <div style={{ fontSize: '0.85rem', color: '#d84315', fontWeight: 600, marginBottom: '0.2rem' }}>{w.message}</div>
-                   <div style={{ fontSize: '0.8rem', color: '#bf360c' }}>💡 Suggestion: {w.suggestion}</div>
-                </div>
-                {w.type === 'contrast' && bgType === 'ai' && (
-                  <button onClick={() => applyAiSuggestion(w.suggestion)} className="btn btn-secondary" style={{ marginLeft: 'auto', padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}>
-                     + Auto-Fix Prompt
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div style={{ display: 'flex', flex: 1, overflow: 'hidden', background: '#ffffff' }}>
-          <div style={{ width: '450px', borderRight: '1px solid var(--border-color)', padding: '2rem', overflowY: 'auto' }}>
-            
-            {recommendedDocs && recommendedDocs.length > 0 && (
-              <div className="input-group" style={{ marginBottom: '2.5rem' }}>
-                 <label className="input-label" style={{ color: 'var(--primary-color)', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-                   ✨ AI Recommended for "Flights / WhatsApp"
-                 </label>
-                 <div style={{ display: 'flex', gap: '1rem', overflowX: 'auto', paddingBottom: '0.8rem', marginTop: '0.5rem' }}>
-                   {recommendedDocs.slice(0, 3).map(t => (
-                     <div key={t.id} 
-                          onClick={() => handleTemplateChange({target: {value: t.id}})}
-                          style={{ minWidth: '170px', background: '#f4f5f7', border: `1px solid ${selectedTemplate?.id === t.id ? 'var(--primary-color)' : 'var(--border-color)'}`, borderRadius: '4px', padding: '1rem', cursor: 'pointer' }}>
-                       <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>{t.name}</div>
-                       <div style={{ fontSize: '0.75rem', color: 'var(--success-color)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                          ✓ {t.matchScore}% Match Score
-                       </div>
-                     </div>
-                   ))}
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(8px)', zIndex: 100 }} 
+          />
+          
+          <motion.div 
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 220 }}
+            style={{ 
+              position: 'fixed', top: 0, right: 0, bottom: 0, width: '1100px', 
+              background: '#fcfcfd', zIndex: 101, display: 'flex', flexDirection: 'column', 
+              boxShadow: '-20px 0 60px rgba(0,0,0,0.15)',
+              borderLeft: '1px solid var(--border-color)'
+            }}
+          >
+            {/* Header with Stepper */}
+            <div style={{ padding: '1.25rem 2.5rem', borderBottom: '1px solid var(--border-color)', background: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+                    <div style={{ padding: '0.5rem', background: 'var(--primary-color)', color: 'white', borderRadius: '10px' }}>
+                      <Wand2 size={22} />
+                    </div>
+                    <h2 style={{ fontSize: '1.1rem', margin: 0, color: 'var(--text-main)', fontWeight: 850 }}>Orchestration Engine</h2>
+                 </div>
+                 
+                 <div style={{ height: '24px', width: '1px', background: 'var(--border-color)' }} />
+                 
+                 {/* Stepper UI */}
+                 <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
+                    {[
+                      { s: 1, label: 'Identity' },
+                      { s: 2, label: 'Configuration' },
+                      { s: 3, label: 'Omnichannel' }
+                    ].map(item => (
+                      <div key={item.s} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', opacity: step >= item.s ? 1 : 0.4 }}>
+                        <div style={{ 
+                          width: '24px', height: '24px', borderRadius: '50%', 
+                          background: step === item.s ? 'var(--primary-color)' : (step > item.s ? 'var(--success-color)' : 'var(--bg-color)'),
+                          color: step >= item.s ? 'white' : 'var(--text-main)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 800,
+                          border: step === item.s ? 'none' : '1px solid var(--border-color)'
+                        }}>
+                          {step > item.s ? <CheckCircle2 size={14} /> : item.s}
+                        </div>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 750, color: step === item.s ? 'var(--primary-color)' : 'var(--text-main)' }}>{item.label}</span>
+                        {item.s < 3 && <ChevronRight size={14} style={{ color: 'var(--text-dim)' }} />}
+                      </div>
+                    ))}
                  </div>
               </div>
-            )}
-
-            <div className="input-group">
-               <label className="input-label">Select Standard Template</label>
-               <select className="input-field" value={selectedTemplate?.id || ''} onChange={handleTemplateChange}>
-                 <option value="" disabled>-- Choose a Template --</option>
-                 {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-               </select>
+              
+              <button 
+                style={{ background: 'var(--bg-color)', border: 'none', color: 'var(--text-main)', cursor: 'pointer', padding: '0.6rem', borderRadius: '50%', display: 'flex' }} 
+                onClick={onClose}
+              >
+                <X size={20} strokeWidth={2.5} />
+              </button>
             </div>
 
-            {selectedTemplate && (
-              <div style={{ marginTop: '2.5rem' }}>
-                <h4 style={{ fontSize: '0.9rem', color: 'var(--text-primary)', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>
-                   🌄 Background Image
-                </h4>
-                <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', background: '#f4f5f7', padding: '0.3rem', borderRadius: '4px' }}>
-                  <button onClick={() => setBgType('template')} style={{ flex: 1, padding: '0.5rem', border: 'none', borderRadius: '4px', cursor: 'pointer', background: bgType === 'template' ? 'var(--surface-color)' : 'transparent', color: bgType==='template' ? 'var(--primary-color)' : 'var(--text-secondary)', fontWeight: bgType==='template' ? 600 : 400, boxShadow: bgType==='template' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', fontSize: '0.85rem' }}>Default</button>
-                  <button onClick={() => setBgType('dam')} style={{ flex: 1, padding: '0.5rem', border: 'none', borderRadius: '4px', cursor: 'pointer', background: bgType === 'dam' ? 'var(--surface-color)' : 'transparent', color: bgType==='dam' ? 'var(--primary-color)' : 'var(--text-secondary)', fontWeight: bgType==='dam' ? 600 : 400, boxShadow: bgType==='dam' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', fontSize: '0.85rem' }}>From DAM</button>
-                  <button onClick={() => setBgType('ai')} style={{ flex: 1, padding: '0.5rem', border: 'none', borderRadius: '4px', cursor: 'pointer', background: bgType === 'ai' ? 'var(--surface-color)' : 'transparent', color: bgType==='ai' ? 'var(--primary-color)' : 'var(--text-secondary)', fontWeight: bgType==='ai' ? 600 : 400, boxShadow: bgType==='ai' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', fontSize: '0.85rem' }}>Gen AI ✨</button>
-                </div>
-
-                {bgType === 'dam' && (
-                  <div className="input-group" style={{ marginBottom: '2rem' }}>
-                    <label className="input-label">Select Photo from DAM</label>
-                    <select className="input-field" value={selectedDamBg} onChange={e => setSelectedDamBg(e.target.value)}>
-                      {damBackgrounds.map(b => <option key={b.id} value={b.url}>{b.name}</option>)}
-                    </select>
-                  </div>
-                )}
-
-                {bgType === 'ai' && (
-                  <div style={{ background: '#f8f9fa', padding: '1.5rem', borderRadius: '4px', border: '1px solid var(--border-color)', marginBottom: '2rem' }}>
-                    <label className="input-label" style={{ color: 'var(--primary-color)' }}>Prompt Text-to-Image Model</label>
-                    <textarea className="input-field" style={{ minHeight: '60px', marginBottom: '1rem' }} placeholder="e.g. A beautiful serene beach with soft sunlight..." value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} />
-                    <button className="btn btn-secondary" style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: '0.5rem' }} onClick={handleAiGenerate} disabled={aiGenerating || !aiPrompt}>
-                      {aiGenerating ? 'Generating...' : <><span>✨</span> Generate Background</>}
-                    </button>
-                    {aiBgUrl && !aiGenerating && (
-                       <div style={{ marginTop: '1rem', borderRadius: '4px', overflow: 'hidden', border: '1px solid var(--border-color)', height: '100px', backgroundImage: `url(${aiBgUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                    )}
-                  </div>
-                )}
-
-                {/* Text Mapping */}
-                <h4 style={{ fontSize: '0.9rem', color: 'var(--text-primary)', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>
-                   🔗 Variable Mapping
-                </h4>
-                {selectedTemplate.variables?.length === 0 && (
-                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>No text variables detected.</p>
-                )}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  {selectedTemplate.variables?.map(v => (
-                     <div key={v} className="input-group" style={{ margin: 0, background: '#f4f5f7', padding: '1rem', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
-                       <label className="input-label" style={{ color: 'var(--text-primary)', textTransform: 'none', fontSize: '0.9rem', marginBottom: '0.8rem' }}><strong>Attribute:</strong> {v.toUpperCase()}</label>
-                       <div style={{ display: 'flex', gap: '0.8rem' }}>
-                         <select className="input-field" style={{ flex: 1, padding: '0.6rem', background: '#fff' }} defaultValue="space">
-                           <option value="static">Static Text</option>
-                           <option value="space">User Data</option>
-                         </select>
-                         <input className="input-field" style={{ flex: 2, padding: '0.6rem', background: '#fff', border: validationWarnings.some(w => w.type==='brand' && w.message.includes(`{{${v}}}`)) ? '1px solid var(--danger-color)' : '1px solid var(--border-color)' }} value={mapping[v] || ''} onChange={e => setMapping({...mapping, [v]: e.target.value})} placeholder="Value" />
+            <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+              {/* Step Content */}
+              <div style={{ flex: 1.2, padding: '2.5rem', overflowY: 'auto', background: '#ffffff' }}>
+                <AnimatePresence mode="wait">
+                  {step === 1 && (
+                    <motion.div key="step1" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} style={{ maxWidth: '600px' }}>
+                       <div style={{ marginBottom: '2.5rem' }}>
+                          <h3 style={{ fontSize: '1.4rem', fontWeight: 850, marginBottom: '0.5rem' }}>Assign Creative Identity</h3>
+                          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.6 }}>Define the baseline template and campaign context to unlock AI-driven optimizations.</p>
                        </div>
-                     </div>
-                  ))}
-                </div>
+
+                       <div className="input-group" style={{ marginBottom: '2.5rem' }}>
+                          <label className="input-label" style={{ fontWeight: 800 }}>Source Master Template (PSD)</label>
+                          <select className="input-field" value={data.selectedTemplate?.id || ''} onChange={data.handleTemplateChange} style={{ height: '48px', fontSize: '0.95rem' }}>
+                            <option value="" disabled>-- Choose a Baseline --</option>
+                            {data.templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                          </select>
+                       </div>
+
+                       {data.recommendedDocs?.length > 0 && (
+                         <div style={{ background: 'var(--bg-color)', padding: '1.5rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-color)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--primary-color)', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '1.25rem' }}>
+                              <Sparkles size={14} fill="currentColor" /> Smart Recommendations
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                               {data.recommendedDocs.slice(0, 2).map(t => (
+                                 <div key={t.id} onClick={() => data.handleTemplateChange({target: {value: t.id}})} style={{ background: 'white', padding: '1rem', borderRadius: 'var(--radius-md)', border: `2px solid ${data.selectedTemplate?.id === t.id ? 'var(--primary-color)' : 'transparent'}`, cursor: 'pointer', boxShadow: 'var(--shadow-sm)' }}>
+                                    <div style={{ fontSize: '0.85rem', fontWeight: 750, marginBottom: '0.25rem' }}>{t.name}</div>
+                                    <div style={{ fontSize: '0.65rem', color: 'var(--success-color)', fontWeight: 800 }}>{t.matchScore}% INTENT MATCH</div>
+                                 </div>
+                               ))}
+                            </div>
+                         </div>
+                       )}
+                    </motion.div>
+                  )}
+
+                  {step === 2 && (
+                    <motion.div key="step2" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }}>
+                       <div style={{ marginBottom: '2.5rem' }}>
+                          <h3 style={{ fontSize: '1.4rem', fontWeight: 850, marginBottom: '0.5rem' }}>Contextual Configuration</h3>
+                          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.6 }}>Map your brand variables and define creative guardrails for AI generation.</p>
+                       </div>
+
+                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2.5rem' }}>
+                          <div>
+                            <h4 style={{ fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: 800, marginBottom: '1.5rem' }}>Background Context</h4>
+                            <div style={{ display: 'flex', gap: '0.5rem', background: 'var(--bg-color)', padding: '0.3rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem' }}>
+                              {['default', 'dam', 'ai'].map(t => (
+                                <button key={t} onClick={() => data.setBgType(t)} style={{ flex: 1, padding: '0.6rem', border: 'none', borderRadius: 'var(--radius-sm)', background: data.bgType === t ? 'white' : 'transparent', color: data.bgType === t ? 'var(--primary-color)' : 'var(--text-muted)', fontWeight: 750, fontSize: '0.75rem', cursor: 'pointer', boxShadow: data.bgType === t ? 'var(--shadow-sm)' : 'none' }}>
+                                  {t.toUpperCase()}
+                                </button>
+                              ))}
+                            </div>
+
+                            {data.bgType === 'ai' && (
+                              <div style={{ background: 'var(--bg-color)', padding: '1.5rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-color)' }}>
+                                <select className="input-field" value={data.campaignIntent} onChange={e => data.setCampaignIntent(e.target.value)} style={{ marginBottom: '1rem', background: 'white' }}>
+                                   <option value="">Mandatory Intent Selector</option>
+                                   <option value="luxury">Luxury Staycation</option>
+                                   <option value="sale">Flash Sale</option>
+                                </select>
+                                <textarea className="input-field" placeholder="Describe the scene..." style={{ background: 'white', minHeight: '100px' }} value={data.aiPrompt} onChange={e=>data.setAiPrompt(e.target.value)} />
+                              </div>
+                            )}
+                          </div>
+
+                          <div>
+                             <h4 style={{ fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: 800, marginBottom: '1.5rem' }}>Variable Mapping</h4>
+                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                {data.selectedTemplate?.variables?.map(v => (
+                                  <div key={v} style={{ background: 'var(--bg-color)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                                     <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--primary-color)', marginBottom: '0.5rem' }}>{v}</div>
+                                     <input className="input-field" value={data.mapping[v] || ''} onChange={e=>data.setMapping({...data.mapping, [v]: e.target.value})} placeholder="Value..." style={{ background: 'white', padding: '0.5rem' }} />
+                                  </div>
+                                ))}
+                             </div>
+                          </div>
+                       </div>
+                    </motion.div>
+                  )}
+
+                  {step === 3 && (
+                    <motion.div key="step3" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }}>
+                       <div style={{ marginBottom: '2.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <div>
+                            <h3 style={{ fontSize: '1.4rem', fontWeight: 850, marginBottom: '0.5rem' }}>Omnichannel Renditions</h3>
+                            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.6 }}>Review AI-resized variants for multi-platform delivery.</p>
+                          </div>
+                          <div style={{ background: 'var(--success-color)', color: 'white', padding: '0.5rem 1rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                             <ShieldCheck size={14} /> Brand Safe
+                          </div>
+                       </div>
+
+                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem' }}>
+                          {[
+                            { label: 'Square (1:1)', size: '1080x1080', icon: <Square size={18}/> },
+                            { label: 'Story (9:16)', size: '1080x1920', icon: <Smartphone size={18}/> },
+                            { label: 'Banner (16:9)', size: '1920x1080', icon: <Monitor size={18}/> }
+                          ].map((rend, i) => (
+                            <div key={i} style={{ background: 'white', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
+                               <div style={{ height: '140px', background: 'var(--bg-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)' }}>
+                                  {data.previewUrl ? <img src={data.previewUrl} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }} /> : rend.icon}
+                               </div>
+                               <div style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                  <div style={{ fontSize: '0.8rem', fontWeight: 750 }}>{rend.label}</div>
+                                  <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)', fontWeight: 600 }}>{rend.size}</div>
+                               </div>
+                            </div>
+                          ))}
+                       </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            )}
-            
-          </div>
 
-          <div style={{ flex: 1, padding: '2rem', background: '#f4f5f7', display: 'flex', flexDirection: 'column' }}>
-             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-               <span style={{ fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 600 }}>Live Preview</span>
+              {/* Right Panel: Persistent Global Preview */}
+              <div style={{ flex: 1, background: 'var(--bg-color)', borderLeft: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column' }}>
+                 <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border-color)', background: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-dim)', textTransform: 'uppercase' }}>Composition Preview</span>
+                    <button onClick={data.renderPreview} className="btn btn-secondary" style={{ padding: '0.4rem 1rem', fontSize: '0.75rem' }}>Refresh</button>
+                 </div>
+                 <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+                    <LivePreviewPane 
+                      selectedTemplate={data.selectedTemplate}
+                      loadingPreview={data.loadingPreview}
+                      previewUrl={data.previewUrl}
+                      renderPreview={data.renderPreview}
+                    />
+                 </div>
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div style={{ padding: '1.5rem 2.5rem', borderTop: '1px solid var(--border-color)', background: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+               <button className="btn btn-secondary" onClick={onClose} style={{ fontWeight: 750 }}>Discard</button>
+               
                <div style={{ display: 'flex', gap: '1rem' }}>
-                 <select className="input-field" style={{ padding: '0.5rem', fontSize: '0.85rem', width: 'auto', background: '#fff' }}>
-                    <option>Sample: Default User</option>
-                    <option>Sample: High Value User</option>
-                 </select>
-                 <button className="btn btn-secondary" style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem' }} onClick={renderPreview} disabled={!selectedTemplate || loadingPreview}>
-                   {loadingPreview ? 'Evaluating...' : '🔄 Validate & Refresh'}
-                 </button>
+                  {step > 1 && (
+                    <button className="btn btn-secondary" onClick={prevStep} style={{ gap: '0.6rem', padding: '0.75rem 1.5rem' }}>
+                       <ArrowLeft size={16} /> Back
+                    </button>
+                  )}
+                  {step < 3 ? (
+                    <button className="btn btn-primary" onClick={nextStep} style={{ gap: '0.6rem', padding: '0.75rem 2.5rem' }} disabled={!data.selectedTemplate}>
+                       Next <ArrowRight size={16} />
+                    </button>
+                  ) : (
+                    <button 
+                      className="btn btn-primary" 
+                      onClick={() => onSave({...data})} 
+                      style={{ padding: '0.75rem 3rem', background: data.requiresApproval ? 'var(--danger-color)' : 'var(--primary-color)' }}
+                    >
+                       {data.requiresApproval ? 'Request Sign-off' : 'Deploy to DCO'}
+                    </button>
+                  )}
                </div>
-             </div>
-
-             <div style={{ flex: 1, border: '1px solid var(--border-color)', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', background: '#ffffff' }}>
-               {!selectedTemplate && (
-                 <div style={{ color: 'var(--text-secondary)', zIndex: 1, textAlign: 'center' }}>
-                   <div style={{ fontSize: '3rem', marginBottom: '1rem', opacity: 0.3 }}>🖼️</div>
-                   <div>Select a template to generate preview</div>
-                 </div>
-               )}
-               {selectedTemplate && !previewUrl && !loadingPreview && (
-                 <div style={{ color: 'var(--primary-color)', zIndex: 1, textAlign: 'center', padding: '2rem', border: '1px dashed var(--primary-color)', borderRadius: '4px', background: 'rgba(81,45,168,0.05)' }}>
-                   <div>Template selected. Setup variables & background,<br/>then click <strong>Validate & Refresh</strong></div>
-                 </div>
-               )}
-               {loadingPreview && (
-                 <div style={{ color: 'var(--text-primary)', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-                    <div style={{ width: '40px', height: '40px', border: '3px solid var(--border-color)', borderTopColor: 'var(--primary-color)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                    <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>COMPILING & VALIDATING...</div>
-                 </div>
-               )}
-               {previewUrl && !loadingPreview && (
-                 <div style={{ 
-                   width: '90%', height: '90%', 
-                   backgroundImage: `url(${previewUrl})`,
-                   backgroundSize: 'contain',
-                   backgroundPosition: 'center',
-                   backgroundRepeat: 'no-repeat',
-                   zIndex: 1,
-                   filter: 'drop-shadow(0 10px 20px rgba(0,0,0,0.1))'
-                 }} />
-               )}
-             </div>
-          </div>
-        </div>
-
-        <div style={{ padding: '1.5rem 2.5rem', borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', background: '#ffffff', gap: '1rem' }}>
-           <button className="btn btn-secondary" onClick={onClose} style={{ padding: '0.75rem 1.5rem' }}>Cancel</button>
-           <button className="btn btn-primary" onClick={() => onSave({ templateId: selectedTemplate?.id, templateName: selectedTemplate?.name, mapping, previewUrl })} disabled={!selectedTemplate || !previewUrl || validationWarnings.some(w=>w.type==='brand')} style={{ padding: '0.75rem 2rem', background: requiresApproval ? 'var(--danger-color)' : 'var(--primary-color)', opacity: validationWarnings.some(w=>w.type==='brand') ? 0.5 : 1 }}>
-             {requiresApproval ? 'Submit for Creative Approval' : 'Save'}
-           </button>
-        </div>
-      </div>
-    </>
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
   );
 }

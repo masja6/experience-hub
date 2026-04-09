@@ -1,34 +1,41 @@
 [
   {
     "id": "101",
-    "name": "Diwali Festive Layout",
+    "name": "Goa Premium Homestay BG",
     "type": "photo",
-    "category": "Backgrounds",
+    "category": "Homestays",
     "tags": [
-      "festive",
-      "diwali",
-      "sale",
-      "india"
+      "goa",
+      "villa",
+      "homestay",
+      "pool"
     ],
-    "url": "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=800",
+    "url": "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=800",
     "versions": [
       {
         "version": 1,
-        "url": "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=800&auto=format",
-        "date": "2026-03-25T08:57:54.970Z"
-      },
-      {
-        "version": 2,
-        "url": "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=800",
-        "date": "2026-03-26T08:57:54.970Z"
+        "url": "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=800",
+        "date": "2026-04-01T10:57:59.658Z"
       }
     ],
     "usageMetrics": {
-      "journeys": 12,
-      "templates": 4
+      "journeys": 45,
+      "templates": 12
     },
-    "uploadedAt": "2026-03-24T05:11:14.970Z",
-    "author": "Alice (Design)"
+    "uploadedAt": "2026-03-30T07:11:19.658Z",
+    "author": "Content Team",
+    "status": "Approved",
+    "dimensions": "4000x3000",
+    "fileSize": "3.1 MB",
+    "orientation": "landscape",
+    "smartTags": [
+      "property",
+      "luxury",
+      "vacation",
+      "villa"
+    ],
+    "tier": "Master",
+    "parentId": null
   },
   {
     "id": "102",
@@ -37,73 +44,184 @@
     "category": "Brand",
     "tags": [
       "logo",
-      "brand",
+      "mmt",
       "primary"
     ],
-    "url": "https://promos.makemytrip.com/Growth/Images/B2C/2x/mmt_dt_top_icon.png",
+    "url": "https://images.unsplash.com/photo-1620288627223-53302f4e8c74?q=80&w=800",
     "versions": [
       {
         "version": 1,
-        "url": "https://promos.makemytrip.com/Growth/Images/B2C/2x/mmt_dt_top_icon.png",
-        "date": "2026-03-26T08:57:54.970Z"
+        "url": "https://images.unsplash.com/photo-1620288627223-53302f4e8c74?q=80&w=800",
+        "date": "2026-04-01T10:57:59.658Z"
       }
     ],
     "usageMetrics": {
-      "journeys": 154,
-      "templates": 49
+      "journeys": 890,
+      "templates": 154
     },
-    "uploadedAt": "2026-03-19T14:04:34.970Z",
-    "author": "Brand Team"
+    "uploadedAt": "2026-03-25T16:04:39.658Z",
+    "author": "Brand Team",
+    "status": "Approved",
+    "dimensions": "800x800",
+    "fileSize": "150 KB",
+    "orientation": "square",
+    "smartTags": [
+      "logo",
+      "branding",
+      "mmt",
+      "transparent"
+    ]
   },
   {
     "id": "103",
-    "name": "Premium Resort Video Loop",
+    "name": "Maldives Overwater Bungalow Video",
     "type": "video",
-    "category": "Hotels",
+    "category": "Holiday Packages",
     "tags": [
-      "resort",
-      "luxury",
+      "maldives",
+      "honeymoon",
       "video",
-      "loop"
+      "ocean"
     ],
     "url": "https://www.w3schools.com/html/mov_bbb.mp4",
     "versions": [
       {
         "version": 1,
         "url": "https://www.w3schools.com/html/mov_bbb.mp4",
-        "date": "2026-03-26T08:57:54.970Z"
+        "date": "2026-04-01T10:57:59.658Z"
       }
     ],
     "usageMetrics": {
-      "journeys": 3,
-      "templates": 0
+      "journeys": 18,
+      "templates": 2
     },
-    "uploadedAt": "2026-03-25T08:57:54.970Z",
-    "author": "Bob (Video Prod)"
+    "uploadedAt": "2026-03-31T10:57:59.658Z",
+    "author": "Video Desk",
+    "status": "Draft",
+    "dimensions": "1920x1080",
+    "fileSize": "15.6 MB",
+    "orientation": "landscape",
+    "smartTags": [
+      "beach",
+      "travel",
+      "luxury",
+      "honeymoon"
+    ]
   },
   {
     "id": "104",
-    "name": "Flight Offer Banner Template",
+    "name": "Domestic Flights Flash Sale Layout",
     "type": "template",
     "category": "Flights",
     "tags": [
       "banner",
       "flights",
-      "offer"
+      "sale",
+      "domestic"
     ],
     "url": "",
     "templateRefId": "1",
     "versions": [
       {
         "version": 1,
-        "date": "2026-03-26T08:57:54.970Z"
+        "date": "2026-04-01T10:57:59.658Z"
       }
     ],
     "usageMetrics": {
-      "journeys": 25,
+      "journeys": 120,
       "templates": 0
     },
-    "uploadedAt": "2026-03-26T08:57:54.970Z",
-    "author": "System"
+    "uploadedAt": "2026-04-01T10:57:59.658Z",
+    "author": "System",
+    "status": "Approved",
+    "dimensions": "800x400",
+    "fileSize": "45 KB",
+    "orientation": "landscape",
+    "smartTags": [
+      "sale",
+      "dynamic",
+      "flights",
+      "promotion"
+    ],
+    "tier": "Master",
+    "parentId": null
+  },
+  {
+    "id": "105",
+    "name": "Flights Sale (1:1 Insta) - Mumbai",
+    "type": "photo",
+    "category": "Flights",
+    "tags": [
+      "banner",
+      "flights",
+      "sale",
+      "domestic",
+      "mumbai",
+      "variant"
+    ],
+    "url": "https://images.unsplash.com/photo-1570168007204-dfb528c6958f?q=80&w=800",
+    "versions": [
+      {
+        "version": 1,
+        "url": "https://images.unsplash.com/photo-1570168007204-dfb528c6958f?q=80&w=800",
+        "date": "2026-04-01T10:57:59.658Z"
+      }
+    ],
+    "usageMetrics": {
+      "journeys": 12,
+      "templates": 0
+    },
+    "uploadedAt": "2026-04-01T10:57:59.658Z",
+    "author": "AI Orchestrator",
+    "status": "Approved",
+    "dimensions": "1080x1080",
+    "fileSize": "820 KB",
+    "orientation": "square",
+    "smartTags": [
+      "mumbai",
+      "gateway",
+      "sale"
+    ],
+    "tier": "Variant",
+    "parentId": "104"
+  },
+  {
+    "id": "106",
+    "name": "Flights Sale (9:16 Story) - Goa",
+    "type": "photo",
+    "category": "Flights",
+    "tags": [
+      "banner",
+      "flights",
+      "sale",
+      "domestic",
+      "goa",
+      "variant"
+    ],
+    "url": "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=800",
+    "versions": [
+      {
+        "version": 1,
+        "url": "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=800",
+        "date": "2026-04-01T10:57:59.658Z"
+      }
+    ],
+    "usageMetrics": {
+      "journeys": 4,
+      "templates": 0
+    },
+    "uploadedAt": "2026-04-01T10:57:59.658Z",
+    "author": "AI Orchestrator",
+    "status": "Draft",
+    "dimensions": "1080x1920",
+    "fileSize": "1.1 MB",
+    "orientation": "portrait",
+    "smartTags": [
+      "beach",
+      "goa",
+      "sale"
+    ],
+    "tier": "Variant",
+    "parentId": "104"
   }
 ]

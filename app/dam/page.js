@@ -1,41 +1,41 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  Globe, Zap, ShieldCheck, Search, 
+  Filter, Grid, List, Plus, 
+  Trash2, Download, X, ChevronDown,
+  Layout, Sparkles
+} from 'lucide-react';
+import useAssetsFilter from '@/hooks/useAssetsFilter';
+import UnifiedSidebar from '@/components/Layout/UnifiedSidebar';
+import DamAssetCard from '@/components/dam/DamAssetCard';
+import DamPropertiesPane from '@/components/dam/DamPropertiesPane';
+import CreativeBuilderDrawer from '@/components/CreativeBuilderDrawer';
 
 export default function DamDashboard() {
   const router = useRouter();
-  const [assets, setAssets] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState('all');
-  const [filters, setFilters] = useState({ category: 'all', status: 'all', orientation: 'all' });
-  const [sortBy, setSortBy] = useState('recent');
+  const { 
+    assets, searchTerm, setSearchTerm, activeTab, setActiveTab, 
+    filters, setFilters, sortBy, setSortBy 
+  } = useAssetsFilter();
   
-  // Selection and Action States
   const [selectedAssetIds, setSelectedAssetIds] = useState(new Set());
   const [propertiesPaneAsset, setPropertiesPaneAsset] = useState(null);
   const [hoveredAssetId, setHoveredAssetId] = useState(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [activeWorkspace, setActiveWorkspace] = useState('global');
+  const [campaigns, setCampaigns] = useState([]);
 
   useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      fetchAssets();
-    }, 300);
-    return () => clearTimeout(delayDebounceFn);
-  }, [activeTab, filters, searchTerm, sortBy]);
-
-  const fetchAssets = () => {
-    const params = new URLSearchParams();
-    if (activeTab !== 'all') params.append('type', activeTab);
-    if (filters.category !== 'all') params.append('category', filters.category);
-    if (filters.status !== 'all') params.append('status', filters.status);
-    if (filters.orientation !== 'all') params.append('orientation', filters.orientation);
-    if (searchTerm) params.append('search', searchTerm);
-    params.append('sortBy', sortBy);
-
-    fetch(`/api/assets?${params.toString()}`)
+    fetch('/api/campaigns')
       .then(res => res.json())
-      .then(data => setAssets(Array.isArray(data) ? data : []))
+      .then(data => setCampaigns(data.filter(c => c.status === 'Active')))
       .catch(console.error);
-  };
+  }, []);
+
+  const activeCampaignObj = campaigns.find(c => c.id === activeWorkspace);
 
   const toggleSelection = (e, id) => {
     e.stopPropagation();
@@ -50,330 +50,260 @@ export default function DamDashboard() {
     else setSelectedAssetIds(new Set(assets.map(a => a.id)));
   };
 
-  const getStatusBadge = (status) => {
-    const color = status === 'Approved' ? 'var(--success-color)' : '#f39c12';
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-primary)', background: '#fff', padding: '0.2rem 0.5rem', borderRadius: '12px', border: '1px solid var(--border-color)', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-         <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: color }} />
-         {status.toUpperCase()}
-      </div>
-    );
-  };
-
-  const getPreviewIcon = (type) => {
-    switch (type) {
-      case 'template': return '📄';
-      case 'video': return '🎥';
-      case 'photo': return '🖼️';
-      case 'logo': return '✨';
-      default: return '📁';
-    }
-  };
-
   return (
-    <div style={{ display: 'flex', height: '100vh', background: '#e9ecef', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', height: '100vh', background: 'var(--bg-color)', overflow: 'hidden' }}>
       
-      {/* Faceted Filter Sidebar */}
-      <aside style={{ width: '280px', borderRight: '1px solid var(--border-color)', background: '#ffffff', display: 'flex', flexDirection: 'column', zIndex: 10 }}>
-         <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border-color)' }}>
-            <h2 style={{ fontSize: '1.2rem', color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{color: 'var(--primary-color)'}}>✦</span> Assets Manager
-            </h2>
-         </div>
+      <UnifiedSidebar 
+        router={router} 
+        activeTab={activeTab} 
+        filters={filters} 
+        setFilters={setFilters} 
+      />
 
-         <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', borderBottom: '1px solid var(--border-color)' }}>
-            <button className="btn btn-primary" onClick={() => router.push('/dam/editor')} style={{ width: '100%', padding: '0.7rem' }}>+ Create Template</button>
-            <button className="btn btn-secondary" style={{ width: '100%', padding: '0.7rem' }} onClick={() => alert('File upload endpoint pending integration.')}>↑ Upload Asset</button>
-         </div>
-
-         <div style={{ padding: '1.5rem', flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-           
-           {/* Folder / Category Facet */}
-           <div>
-             <h3 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.8rem' }}>Asset Category</h3>
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-               {['all', 'Backgrounds', 'Brand', 'Hotels', 'Flights'].map(cat => (
-                 <label key={cat} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', color: filters.category === cat ? 'var(--primary-color)' : 'var(--text-primary)', fontWeight: filters.category === cat ? 600 : 400, cursor: 'pointer' }}>
-                   <input type="radio" checked={filters.category === cat} onChange={() => setFilters({...filters, category: cat})} style={{ accentColor: 'var(--primary-color)' }} />
-                   {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                 </label>
-               ))}
-             </div>
-           </div>
-
-           {/* Status Facet */}
-           <div>
-             <h3 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.8rem' }}>Status</h3>
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-               {['all', 'Approved', 'Draft'].map(st => (
-                 <label key={st} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', color: filters.status === st ? 'var(--primary-color)' : 'var(--text-primary)', cursor: 'pointer' }}>
-                   <input type="radio" checked={filters.status === st} onChange={() => setFilters({...filters, status: st})} style={{ accentColor: 'var(--primary-color)' }} />
-                   {st.charAt(0).toUpperCase() + st.slice(1)}
-                 </label>
-               ))}
-             </div>
-           </div>
-
-           {/* Orientation Facet */}
-           <div>
-             <h3 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.8rem' }}>Orientation</h3>
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-               {['all', 'landscape', 'portrait', 'square'].map(ori => (
-                 <label key={ori} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', color: filters.orientation === ori ? 'var(--primary-color)' : 'var(--text-primary)', cursor: 'pointer' }}>
-                   <input type="radio" checked={filters.orientation === ori} onChange={() => setFilters({...filters, orientation: ori})} style={{ accentColor: 'var(--primary-color)' }} />
-                   {ori.charAt(0).toUpperCase() + ori.slice(1)}
-                 </label>
-               ))}
-             </div>
-           </div>
-
-         </div>
-         
-         <div style={{ padding: '1.5rem', borderTop: '1px solid var(--border-color)', background: '#f8f9fa' }}>
-            <button style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500, fontSize: '0.85rem' }} onClick={() => router.push('/')}>
-               ← Back to Node Builder
-            </button>
-         </div>
-      </aside>
-
-      {/* Main Grid View Area */}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
          
-         {/* Top Data Bar */}
-         <header style={{ padding: '1.5rem 2rem', background: '#ffffff', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 5 }}>
-            <div style={{ display: 'flex', background: '#f4f5f7', borderRadius: '6px', padding: '0.2rem', gap: '0.2rem', border: '1px solid var(--border-color)' }}>
+         {/* Workspace Context Bar - Premium Implementation */}
+         <div style={{ 
+           background: 'rgba(15, 23, 42, 0.95)', 
+           backdropFilter: 'blur(10px)',
+           color: 'white', 
+           padding: '0.75rem 2rem', 
+           display: 'flex', 
+           justifyContent: 'space-between', 
+           alignItems: 'center', 
+           zIndex: 20,
+           borderBottom: '1px solid rgba(255,255,255,0.1)'
+         }}>
+           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'rgba(255,255,255,0.5)', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+               <Globe size={14} /> Campaign Space
+             </div>
+             <div style={{ position: 'relative' }}>
+               <select 
+                  value={activeWorkspace}
+                  onChange={(e) => setActiveWorkspace(e.target.value)}
+                  style={{ 
+                    background: 'rgba(255,255,255,0.1)', 
+                    color: 'white', 
+                    border: '1px solid rgba(255,255,255,0.2)', 
+                    padding: '0.4rem 2.5rem 0.4rem 1rem', 
+                    borderRadius: '8px', 
+                    fontSize: '0.85rem', 
+                    fontWeight: 600,
+                    outline: 'none', 
+                    cursor: 'pointer', 
+                    appearance: 'none',
+                    minWidth: '240px'
+                  }}>
+                  <option value="global">Global (All Business Units)</option>
+                  {campaigns.map(c => (
+                     <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+               </select>
+               <ChevronDown size={14} style={{ position: 'absolute', right: '0.8rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', opacity: 0.5 }} />
+             </div>
+           </div>
+
+           <AnimatePresence>
+             {activeWorkspace !== 'global' && activeCampaignObj && (
+               <motion.div 
+                initial={{ opacity: 0, x: 20 }} 
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 20 }}
+                style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}
+               >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#a5f3fc', fontSize: '0.75rem', fontWeight: 600, padding: '0.3rem 0.8rem', background: 'rgba(255,255,255,0.05)', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.1)' }}>
+                     <ShieldCheck size={14} />
+                     Guardrails: <span style={{ color: 'white' }}>{activeCampaignObj.guardrailsProfile}</span>
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}>
+                    Owner: <span style={{ color: 'white', fontWeight: 700 }}>{activeCampaignObj.creator}</span>
+                  </div>
+               </motion.div>
+             )}
+           </AnimatePresence>
+         </div>
+
+         {/* Content Header - Toolbar */}
+         <header style={{ 
+           padding: '1.5rem 2rem', 
+           background: '#ffffff', 
+           borderBottom: '1px solid var(--border-color)', 
+           display: 'flex', 
+           justifyContent: 'space-between', 
+           alignItems: 'center', 
+           zIndex: 5,
+           boxShadow: '0 2px 10px rgba(0,0,0,0.02)'
+         }}>
+            <div style={{ display: 'flex', background: 'var(--bg-color)', borderRadius: '12px', padding: '0.3rem', gap: '0.3rem', border: '1px solid var(--border-color)' }}>
               {['all', 'photo', 'logo', 'video', 'template'].map(tab => (
                 <button key={tab} 
                         onClick={() => setActiveTab(tab)}
-                        style={{ padding: '0.4rem 1.25rem', background: activeTab === tab ? '#ffffff' : 'transparent', border: 'none', borderRadius: '4px', color: activeTab === tab ? 'var(--primary-color)' : 'var(--text-secondary)', fontWeight: activeTab === tab ? 600 : 500, boxShadow: activeTab===tab ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', cursor: 'pointer', transition: 'all 0.2s', textTransform: 'capitalize', fontSize: '0.85rem' }}>
+                        style={{ 
+                          padding: '0.5rem 1.5rem', 
+                          background: activeTab === tab ? '#ffffff' : 'transparent', 
+                          border: 'none', 
+                          borderRadius: '8px', 
+                          color: activeTab === tab ? 'var(--primary-color)' : 'var(--text-muted)', 
+                          fontWeight: 700, 
+                          boxShadow: activeTab===tab ? 'var(--shadow-sm)' : 'none', 
+                          cursor: 'pointer', 
+                          transition: 'all 0.2s', 
+                          textTransform: 'capitalize', 
+                          fontSize: '0.8rem',
+                          letterSpacing: '0.02em'
+                        }}>
                   {tab}
                 </button>
               ))}
             </div>
             
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{assets.length} items</span>
+            <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
+              <div style={{ position: 'relative' }}>
+                <Search size={16} style={{ position: 'absolute', left: '0.8rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                <input 
+                  className="input-field" 
+                  placeholder="Search assets..." 
+                  value={searchTerm} 
+                  onChange={e => setSearchTerm(e.target.value)} 
+                  style={{ width: '280px', paddingLeft: '2.5rem', height: '40px' }} 
+                />
+              </div>
+              
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <select className="input-field" value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ width: '150px', height: '40px', fontSize: '0.8rem', fontWeight: 600 }}>
+                  <option value="recent">Date Added</option>
+                  <option value="usage">Most Used</option>
+                  <option value="name">Alphabetic</option>
+                </select>
+                <button className="btn btn-secondary" style={{ padding: '0 0.75rem', height: '40px', background: 'white' }}>
+                  <Filter size={16} />
+                </button>
+              </div>
+
               <div style={{ height: '24px', width: '1px', background: 'var(--border-color)' }} />
-              <select className="input-field" value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ width: '160px', padding: '0.5rem', fontSize: '0.85rem' }}>
-                <option value="recent">Sort: Newest</option>
-                <option value="usage">Sort: Popularity</option>
-                <option value="name">Sort: Name</option>
-              </select>
-              <input className="input-field" placeholder="Search..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ width: '220px', padding: '0.5rem', fontSize: '0.85rem' }} />
+              
+              <button 
+                 className="btn btn-primary" 
+                 onClick={() => setIsDrawerOpen(true)}
+                 style={{ height: '40px', padding: '0 1.5rem', gap: '0.6rem', boxShadow: 'var(--shadow-md)' }}
+              >
+                 <Sparkles size={16} fill="white" /> 
+                 <span>Create AI Template</span>
+              </button>
             </div>
          </header>
 
-         {/* Grid Scroll Area */}
-         <div style={{ flex: 1, padding: '2rem', overflowY: 'auto', background: '#f4f5f7' }}>
-           
-           <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-             <button onClick={selectAll} style={{ background: 'transparent', border: '1px solid var(--border-color)', padding: '0.4rem 0.8rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                {selectedAssetIds.size === assets.length && assets.length > 0 ? 'Deselect All' : 'Select All'}
-             </button>
+         {/* Main Grid Area */}
+         <div style={{ flex: 1, padding: '2rem', overflowY: 'auto', background: 'var(--bg-color)' }}>
+           <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+             <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+               <button 
+                  onClick={selectAll} 
+                  style={{ background: 'white', border: '1px solid var(--border-color)', padding: '0.4rem 1rem', borderRadius: '8px', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', boxShadow: 'var(--shadow-sm)' }}
+               >
+                  {selectedAssetIds.size === assets.length && assets.length > 0 ? 'Deselect All' : 'Select Group'}
+               </button>
+               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, opacity: 0.7 }}>
+                 Showing {assets.length} results
+               </span>
+             </div>
+             
+             <div style={{ display: 'flex', gap: '0.25rem', background: 'white', padding: '0.2rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+               <button style={{ padding: '0.4rem', borderRadius: '6px', background: 'var(--bg-color)', border: 'none', color: 'var(--primary-color)' }}><Grid size={16}/></button>
+               <button style={{ padding: '0.4rem', borderRadius: '6px', background: 'transparent', border: 'none', color: 'var(--text-muted)' }}><List size={16}/></button>
+             </div>
            </div>
            
-           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.5rem' }}>
-             {assets.map(asset => {
-               const isSelected = selectedAssetIds.has(asset.id);
-               return (
-                 <div key={asset.id} 
-                      onMouseEnter={() => setHoveredAssetId(asset.id)}
-                      onMouseLeave={() => setHoveredAssetId(null)}
-                      onClick={() => setPropertiesPaneAsset(asset)}
-                      style={{ 
-                        background: '#ffffff', borderRadius: '6px', overflow: 'hidden', cursor: 'pointer', transition: 'all 0.2s', 
-                        border: isSelected ? '2px solid var(--primary-color)' : '1px solid var(--border-color)',
-                        boxShadow: isSelected ? '0 4px 12px rgba(81,45,168,0.1)' : '0 2px 5px rgba(0,0,0,0.02)',
-                        position: 'relative'
-                      }}>
-                   
-                   {/* Card Action Header inside image */}
-                   <div style={{ height: '150px', background: '#e9ecef', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', borderBottom: '1px solid var(--border-color)' }}>
-                     {asset.type === 'video' ? (
-                       <video src={asset.url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted loop onMouseOver={e=>e.target.play()} onMouseOut={e=>e.target.pause()} />
-                     ) : asset.url ? (
-                       <img src={asset.url} alt={asset.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                     ) : (
-                       <div style={{ fontSize: '3rem', opacity: 0.2 }}>{getPreviewIcon(asset.type)}</div>
-                     )}
-                     
-                     {/* Overlay elements */}
-                     <div style={{ position: 'absolute', top: '0.5rem', left: '0.5rem', zIndex: 2 }}>
-                        <input type="checkbox" checked={isSelected} onChange={(e) => toggleSelection(e, asset.id)} onClick={e => e.stopPropagation()} style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--primary-color)' }} />
-                     </div>
-                     <div style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', zIndex: 2 }}>
-                        {getStatusBadge(asset.status || 'Draft')}
-                     </div>
-
-                     {/* Hover Quick Actions Scrim */}
-                     {hoveredAssetId === asset.id && !isSelected && (
-                       <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.8rem', zIndex: 3 }}>
-                          <button className="btn btn-primary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }} onClick={(e) => { e.stopPropagation(); setPropertiesPaneAsset(asset); }}>View</button>
-                          {asset.type === 'template' && (
-                             <button className="btn btn-secondary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem', background: '#fff' }} onClick={(e) => { e.stopPropagation(); router.push(`/dam/editor?id=${asset.id}`); }}>Edit</button>
-                          )}
-                       </div>
-                     )}
-                     
-                     {/* Asset Type Icon Bottom Left */}
-                     <div style={{ position: 'absolute', bottom: '0.5rem', left: '0.5rem', background: 'rgba(255,255,255,0.9)', padding: '0.2rem 0.4rem', borderRadius: '4px', fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: 600, border: '1px solid var(--border-color)' }}>
-                       {asset.type}
-                     </div>
-                   </div>
-
-                   {/* Card Metadata */}
-                   <div style={{ padding: '1rem' }}>
-                     <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '0.95rem', color: 'var(--text-primary)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{asset.name}</h3>
-                     <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', marginBottom: '0.8rem' }}>
-                       <span>{asset.dimensions || 'N/A'} • {asset.fileSize || 'Unknown'}</span>
-                       <span>v{asset.versions?.[asset.versions.length - 1]?.version || 1}</span>
-                     </div>
-                     
-                     {/* Smart Tags Preview (Max 2) */}
-                     {asset.smartTags && asset.smartTags.length > 0 && (
-                       <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
-                          {asset.smartTags.slice(0, 2).map((tag, i) => (
-                             <span key={i} style={{ background: '#f4f5f7', color: 'var(--text-secondary)', fontSize: '0.65rem', padding: '0.15rem 0.4rem', borderRadius: '2px', border: '1px solid var(--border-color)' }}>#{tag}</span>
-                          ))}
-                          {asset.smartTags.length > 2 && <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>+{asset.smartTags.length - 2}</span>}
-                       </div>
-                     )}
-                   </div>
-                 </div>
-               );
-             })}
-           </div>
+           <motion.div 
+              layout
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '2rem' }}
+           >
+             {assets.map(asset => (
+               <DamAssetCard 
+                 key={asset.id}
+                 asset={asset}
+                 isSelected={selectedAssetIds.has(asset.id)}
+                 hoveredAssetId={hoveredAssetId}
+                 setHoveredAssetId={setHoveredAssetId}
+                 setPropertiesPaneAsset={setPropertiesPaneAsset}
+                 toggleSelection={toggleSelection}
+                 router={router}
+               />
+             ))}
+           </motion.div>
            
            {assets.length === 0 && (
-             <div style={{ textAlign: 'center', padding: '5rem', color: 'var(--text-secondary)' }}>
-               <div style={{ fontSize: '3rem', marginBottom: '1rem', opacity: 0.2 }}>🔍</div>
-               No assets found matching criteria.
-             </div>
+             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ textAlign: 'center', padding: '8rem 0', color: 'var(--text-muted)' }}>
+               <div style={{ background: 'white', width: '80px', height: '80px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem', boxShadow: 'var(--shadow-md)' }}>
+                  <Search size={32} strokeWidth={1.5} opacity={0.3} />
+               </div>
+               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 750, color: 'var(--text-main)' }}>No assets in this view</h3>
+               <p style={{ marginTop: '0.5rem', fontSize: '0.9rem' }}>Try adjusting your filters or workspace context.</p>
+             </motion.div>
            )}
          </div>
 
          {/* Floating Bulk Action Bar */}
-         {selectedAssetIds.size > 0 && (
-           <div style={{ position: 'absolute', bottom: '2rem', left: '50%', transform: 'translateX(-50%)', background: '#333333', color: 'white', padding: '1rem 2rem', borderRadius: '50px', display: 'flex', alignItems: 'center', gap: '2rem', boxShadow: '0 10px 25px rgba(0,0,0,0.2)', zIndex: 10 }}>
-              <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{selectedAssetIds.size} Assets Selected</span>
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <button style={{ background: 'white', color: '#333', border: 'none', padding: '0.5rem 1.2rem', borderRadius: '30px', fontWeight: 600, cursor: 'pointer', fontSize: '0.85rem' }}>Download Bulk</button>
-                <button style={{ background: 'transparent', color: '#ff7675', border: '1px solid #ff7675', padding: '0.5rem 1.2rem', borderRadius: '30px', fontWeight: 600, cursor: 'pointer', fontSize: '0.85rem' }}>Delete</button>
-              </div>
-              <button style={{ background: 'none', border: 'none', color: '#aaa', cursor: 'pointer', fontSize: '1.5rem', padding: 0, marginLeft: '1rem' }} onClick={() => setSelectedAssetIds(new Set())}>×</button>
-           </div>
-         )}
+         <AnimatePresence>
+           {selectedAssetIds.size > 0 && (
+             <motion.div 
+               initial={{ y: 100, opacity: 0 }}
+               animate={{ y: 0, opacity: 1 }}
+               exit={{ y: 100, opacity: 0 }}
+               style={{ 
+                 position: 'absolute', bottom: '2.5rem', left: '50%', transform: 'translateX(-50%)', 
+                 background: 'rgba(15, 23, 42, 0.9)', 
+                 backdropFilter: 'blur(12px)',
+                 color: 'white', padding: '0.75rem 2rem', borderRadius: '16px', 
+                 display: 'flex', alignItems: 'center', gap: '2.5rem', 
+                 boxShadow: '0 20px 50px rgba(0,0,0,0.3)', zIndex: 100,
+                 border: '1px solid rgba(255,255,255,0.1)'
+               }}
+             >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                  <div style={{ background: 'var(--primary-color)', width: '28px', height: '28px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 800 }}>
+                    {selectedAssetIds.size}
+                  </div>
+                  <span style={{ fontWeight: 700, fontSize: '0.85rem', letterSpacing: '-0.01em' }}>Assets Selected</span>
+                </div>
+                
+                <div style={{ display: 'flex', gap: '0.8rem' }}>
+                  <button className="btn btn-secondary" style={{ background: 'rgba(255,255,255,0.1)', color: 'white', border: 'none', padding: '0.5rem 1.25rem', gap: '0.5rem', fontSize: '0.8rem' }}>
+                    <Download size={14} /> Bulk Export
+                  </button>
+                  <button className="btn btn-secondary" style={{ background: 'rgba(255,255,255,0.1)', color: 'white', border: 'none', padding: '0.5rem 1.25rem', gap: '0.5rem', fontSize: '0.8rem' }}>
+                    <Layout size={14} /> Batch Map
+                  </button>
+                  <button className="btn btn-secondary" style={{ background: 'rgba(244, 63, 94, 0.2)', color: '#fda4af', border: 'none', padding: '0.5rem 1.25rem', gap: '0.5rem', fontSize: '0.8rem' }}>
+                    <Trash2 size={14} /> Delete
+                  </button>
+                </div>
+                
+                <div style={{ width: '1px', height: '24px', background: 'rgba(255,255,255,0.2)' }} />
+                
+                <button 
+                  style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer', display: 'flex', padding: '0.25rem' }} 
+                  onClick={() => setSelectedAssetIds(new Set())}
+                >
+                  <X size={20} />
+                </button>
+             </motion.div>
+           )}
+         </AnimatePresence>
       </main>
 
-      {/* AEM-Style Right Sliding Properties Pane */}
-      <div style={{ 
-          position: 'fixed', top: 0, right: 0, bottom: 0, width: '420px', background: '#ffffff', 
-          boxShadow: '-5px 0 25px rgba(0,0,0,0.1)', zIndex: 20, 
-          transform: propertiesPaneAsset ? 'translateX(0)' : 'translateX(100%)', 
-          transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-          display: 'flex', flexDirection: 'column',
-          borderLeft: '1px solid var(--border-color)'
-      }}>
-         {propertiesPaneAsset && (
-           <>
-             {/* Header */}
-             <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8f9fa' }}>
-                <h2 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)', fontWeight: 600 }}>Asset Properties</h2>
-                <button style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.5rem', display: 'flex' }} onClick={() => setPropertiesPaneAsset(null)}>×</button>
-             </div>
+      <DamPropertiesPane 
+         asset={propertiesPaneAsset} 
+         setPropertiesPaneAsset={setPropertiesPaneAsset} 
+         router={router} 
+      />
 
-             {/* Preview Header Area */}
-             <div style={{ padding: '1.5rem', background: '#ffffff', borderBottom: '1px solid var(--border-color)', display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                <div style={{ width: '80px', height: '80px', background: '#e9ecef', borderRadius: '6px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                   {propertiesPaneAsset.url ? (
-                     <img src={propertiesPaneAsset.url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                   ) : (
-                     <div style={{ fontSize: '2rem', opacity: 0.3 }}>{getPreviewIcon(propertiesPaneAsset.type)}</div>
-                   )}
-                </div>
-                <div style={{ flex: 1, overflow: 'hidden' }}>
-                   <h3 style={{ margin: '0 0 0.3rem 0', fontSize: '1rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{propertiesPaneAsset.name}</h3>
-                   <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{propertiesPaneAsset.fileSize || 'N/A'} • {propertiesPaneAsset.type.toUpperCase()}</div>
-                   <div style={{ marginTop: '0.4rem' }}>{getStatusBadge(propertiesPaneAsset.status || 'Draft')}</div>
-                </div>
-             </div>
-
-             {/* Tab Content Area */}
-             <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem' }}>
-                
-                {/* Basic Section */}
-                <h4 style={{ color: 'var(--text-primary)', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>Basic Info</h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', marginBottom: '2rem' }}>
-                   <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', fontSize: '0.85rem' }}>
-                     <span style={{ color: 'var(--text-secondary)' }}>Asset ID</span>
-                     <span style={{ color: 'var(--text-primary)', wordBreak: 'break-all' }}>{propertiesPaneAsset.id}</span>
-                   </div>
-                   <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', fontSize: '0.85rem' }}>
-                     <span style={{ color: 'var(--text-secondary)' }}>Author</span>
-                     <span style={{ color: 'var(--text-primary)' }}>{propertiesPaneAsset.author || 'System'}</span>
-                   </div>
-                   <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', fontSize: '0.85rem' }}>
-                     <span style={{ color: 'var(--text-secondary)' }}>Category</span>
-                     <span style={{ color: 'var(--text-primary)' }}>{propertiesPaneAsset.category}</span>
-                   </div>
-                   <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', fontSize: '0.85rem' }}>
-                     <span style={{ color: 'var(--text-secondary)' }}>Uploaded</span>
-                     <span style={{ color: 'var(--text-primary)' }}>{new Date(propertiesPaneAsset.uploadedAt).toLocaleString()}</span>
-                   </div>
-                </div>
-
-                {/* Advanced Metadata Section */}
-                <h4 style={{ color: 'var(--text-primary)', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>Metadata Details</h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', marginBottom: '2rem' }}>
-                   <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', fontSize: '0.85rem' }}>
-                     <span style={{ color: 'var(--text-secondary)' }}>Dimensions</span>
-                     <span style={{ color: 'var(--text-primary)' }}>{propertiesPaneAsset.dimensions || 'Unknown'}</span>
-                   </div>
-                   <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', fontSize: '0.85rem' }}>
-                     <span style={{ color: 'var(--text-secondary)' }}>Orientation</span>
-                     <span style={{ color: 'var(--text-primary)', textTransform: 'capitalize' }}>{propertiesPaneAsset.orientation || 'Unknown'}</span>
-                   </div>
-                </div>
-
-                {/* Automation & Tags */}
-                <h4 style={{ color: 'var(--text-primary)', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>Smart Tags (AI)</h4>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
-                  {propertiesPaneAsset.smartTags?.map((tag, i) => (
-                    <span key={i} style={{ background: '#e3f2fd', color: '#1565c0', fontSize: '0.75rem', padding: '0.3rem 0.6rem', borderRadius: '4px', border: '1px solid #90caf9', fontWeight: 500 }}>{tag}</span>
-                  ))}
-                  {(!propertiesPaneAsset.smartTags || propertiesPaneAsset.smartTags.length === 0) && (
-                    <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>No smart tags extracted.</span>
-                  )}
-                </div>
-
-                {/* Usage Analytics */}
-                <h4 style={{ color: 'var(--text-primary)', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>Analytics & Usage</h4>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '2rem' }}>
-                  <div style={{ background: '#f8f9fa', padding: '1rem', borderRadius: '6px', border: '1px solid var(--border-color)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>{propertiesPaneAsset.usageMetrics?.journeys || 0}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Active Journeys</div>
-                  </div>
-                  <div style={{ background: '#f8f9fa', padding: '1rem', borderRadius: '6px', border: '1px solid var(--border-color)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>{propertiesPaneAsset.usageMetrics?.templates || 0}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Templates Bound</div>
-                  </div>
-                </div>
-             </div>
-
-             {/* Footer Actions */}
-             <div style={{ padding: '1.5rem', borderTop: '1px solid var(--border-color)', background: '#f8f9fa', display: 'flex', gap: '1rem' }}>
-                {propertiesPaneAsset.type === 'template' && (
-                  <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => router.push(`/dam/editor?id=${propertiesPaneAsset.id}`)}>Edit Layout</button>
-                )}
-                {propertiesPaneAsset.type !== 'template' && (
-                  <button className="btn btn-primary" style={{ flex: 1 }}>Download Original</button>
-                )}
-                <button className="btn btn-secondary">Share</button>
-             </div>
-           </>
-         )}
-      </div>
-
+      <CreativeBuilderDrawer 
+         isOpen={isDrawerOpen} 
+         onClose={() => setIsDrawerOpen(false)} 
+         onSave={() => alert('Saved to DCO Orchestrator!')} 
+      />
     </div>
   );
 }
